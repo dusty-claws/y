@@ -1,0 +1,146 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.hostId;
+    }
+    function isUserDoc(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "yasserapex2@gmail.com" && request.auth.token.email_verified == true));
+    }
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+    function isValidUrl(url) {
+      return url is string && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidUser(data) {
+      return data.uid is string && data.email is string && isValidEmail(data.email) &&
+             data.role in ['renter', 'owner', 'admin'] &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() < 100)) &&
+             (!('photoURL' in data) || isValidUrl(data.photoURL));
+    }
+    function isValidProperty(data) {
+      return data.hostId is string && data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.pricePerNight is number && data.pricePerNight > 0 &&
+             data.location is string && data.type is string &&
+             (!('description' in data) || (data.description is string && data.description.size() < 5000)) &&
+             (!('images' in data) || (data.images is list && data.images.size() <= 20)) &&
+             (!('amenities' in data) || (data.amenities is list)) &&
+             (!('maxGuests' in data) || (data.maxGuests is number)) &&
+             (!('bedrooms' in data) || (data.bedrooms is number)) &&
+             (!('beds' in data) || (data.beds is number)) &&
+             (!('bathrooms' in data) || (data.bathrooms is number)) &&
+             (!('currency' in data) || (data.currency is string)) &&
+             (!('coverImage' in data) || (data.coverImage is string)) &&
+             (!('bookingType' in data) || (data.bookingType in ['approve', 'instant'])) &&
+             (!('weekendPremium' in data) || (data.weekendPremium is number)) &&
+             (!('status' in data) || (data.status in ['active', 'inactive'])) &&
+             (!('discounts' in data) || (data.discounts is map)) &&
+             (!('lat' in data) || (data.lat is number)) &&
+             (!('lng' in data) || (data.lng is number)) &&
+             (!('hostName' in data) || (data.hostName is string)) &&
+             (!('hostImage' in data) || (data.hostImage is string)) &&
+             (!('rating' in data) || (data.rating is number)) &&
+             (!('reviewsCount' in data) || (data.reviewsCount is number)) &&
+             (!('createdAt' in data) || (data.createdAt is string));
+    }
+    function isValidBooking(data) {
+      return data.propertyId is string && data.renterId is string && data.ownerId is string &&
+             data.startDate is string && data.endDate is string &&
+             data.totalCost is number && data.totalCost > 0 &&
+             data.status in ['pending', 'confirmed', 'cancelled', 'rejected', 'completed'];
+    }
+    function isValidReview(data) {
+      return data.propertyId is string && data.userId is string &&
+             data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+             data.comment is string && data.comment.size() < 1000 &&
+             (!('userName' in data) || data.userName is string) &&
+             (!('userPhoto' in data) || data.userPhoto is string) &&
+             (!('createdAt' in data) || data.createdAt is string);
+    }
+
+    function isValidWishlist(data) {
+      return data.items is list && 
+             (!('updatedAt' in data) || data.updatedAt is string);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    // Users
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isUserDoc(userId) && isValidUser(request.resource.data) && request.resource.data.role != 'admin';
+      allow update: if (isUserDoc(userId) && isValidUser(request.resource.data) && request.resource.data.role == resource.data.role) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Properties
+    match /properties/{propertyId} {
+      allow read: if true;
+      allow create: if (isAuthenticated() && isValidProperty(request.resource.data) && request.resource.data.hostId == request.auth.uid) || 
+                    (isValidProperty(request.resource.data) && request.resource.data.hostId.matches("^sys-.*"));
+      allow update: if (isDocOwner() && isValidProperty(request.resource.data) && request.resource.data.hostId == resource.data.hostId) || isAdmin();
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    // Bookings
+    match /bookings/{bookingId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.renterId || request.auth.uid == resource.data.ownerId || isAdmin());
+      allow create: if isAuthenticated() && isValidBooking(request.resource.data) && request.resource.data.renterId == request.auth.uid;
+      allow update: if isAuthenticated() && (request.auth.uid == resource.data.renterId || request.auth.uid == resource.data.ownerId || isAdmin()) && isValidBooking(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Reviews
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isAuthenticated() && isValidReview(request.resource.data) && request.resource.data.userId == request.auth.uid;
+      allow update: if (isAuthenticated() && request.auth.uid == resource.data.userId && isValidReview(request.resource.data)) || isAdmin();
+      allow delete: if (isAuthenticated() && request.auth.uid == resource.data.userId) || isAdmin();
+    }
+
+    // Favorites
+    match /favorites/{favoriteId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.userId || isAdmin());
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow delete: if isAuthenticated() && (request.auth.uid == resource.data.userId || isAdmin());
+    }
+
+    // Wishlists
+    match /wishlists/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if isOwner(userId) && isValidWishlist(request.resource.data);
+    }
+
+    // Messages
+    match /messages/{messageId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.senderId || request.auth.uid == resource.data.receiverId || isAdmin());
+      allow create: if isAuthenticated() && request.resource.data.senderId == request.auth.uid;
+      allow update: if isAuthenticated() && request.auth.uid == resource.data.receiverId && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow delete: if isAdmin();
+    }
+  }
+}

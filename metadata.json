@@ -1,0 +1,5 @@
+{
+  "name": "Casa Maroc",
+  "description": "A modern property rental website focused exclusively on Morocco, allowing users to rent and list properties with a unique Moroccan identity.",
+  "requestFramePermissions": ["camera", "microphone", "geolocation"]
+}

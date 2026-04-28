@@ -1,0 +1,126 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information and roles",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Unique identifier for the user" },
+        "displayName": { "type": "string", "description": "User's full name" },
+        "email": { "type": "string", "format": "email", "description": "User's email address" },
+        "photoURL": { "type": "string", "description": "URL to user's profile picture" },
+        "role": { "type": "string", "enum": ["renter", "owner", "admin"], "description": "User's primary role" },
+        "bio": { "type": "string", "description": "Short biography" },
+        "phoneNumber": { "type": "string", "description": "Contact phone number" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Property": {
+      "title": "Property",
+      "description": "Details of a rental property in Morocco",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "hostId": { "type": "string" },
+        "hostName": { "type": "string" },
+        "hostImage": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "pricePerNight": { "type": "number" },
+        "currency": { "type": "string" },
+        "location": { "type": "string" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "type": { "type": "string" },
+        "amenities": { "type": "array", "items": { "type": "string" } },
+        "images": { "type": "array", "items": { "type": "string" } },
+        "coverImage": { "type": "string" },
+        "maxGuests": { "type": "number" },
+        "bedrooms": { "type": "number" },
+        "beds": { "type": "number" },
+        "bathrooms": { "type": "number" },
+        "rating": { "type": "number" },
+        "reviewsCount": { "type": "number" },
+        "bookingType": { "type": "string", "enum": ["approve", "instant"] },
+        "weekendPremium": { "type": "number" },
+        "discounts": {
+          "type": "object",
+          "properties": {
+            "firstFive": { "type": "number" },
+            "weekly": { "type": "boolean" },
+            "monthly": { "type": "boolean" }
+          }
+        },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostId", "title", "pricePerNight", "location", "type"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "A property booking record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "propertyId": { "type": "string" },
+        "renterId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "startDate": { "type": "string", "format": "date" },
+        "endDate": { "type": "string", "format": "date" },
+        "totalCost": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "cancelled", "completed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["propertyId", "renterId", "ownerId", "startDate", "endDate", "totalCost", "status"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "User review for a property",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "propertyId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userPhoto": { "type": "string" },
+        "rating": { "type": "number" },
+        "comment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["propertyId", "userId", "rating", "comment"]
+    },
+    "Favorite": {
+      "title": "Favorite",
+      "description": "User's favorite property",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "propertyId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "propertyId"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Direct message between users",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "senderId": { "type": "string" },
+        "receiverId": { "type": "string" },
+        "content": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "read": { "type": "boolean" }
+      },
+      "required": ["senderId", "receiverId", "content", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": { "schema": "User", "description": "User profiles" },
+    "/properties/{propertyId}": { "schema": "Property", "description": "Property listings" },
+    "/bookings/{bookingId}": { "schema": "Booking", "description": "Bookings" },
+    "/reviews/{reviewId}": { "schema": "Review", "description": "Property reviews" },
+    "/favorites/{favoriteId}": { "schema": "Favorite", "description": "User favorites" },
+    "/messages/{messageId}": { "schema": "Message", "description": "Direct messages" }
+  }
+}
